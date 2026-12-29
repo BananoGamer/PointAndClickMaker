@@ -3,14 +3,25 @@ import unittest
 
 import pygame
 
-from colors import BLACK, RED
+from colors import (
+    BLACK,
+    RED,
+    SCRIPT_ATTRIBUTE,
+    SCRIPT_CHECK,
+    SCRIPT_CLICK,
+    SCRIPT_COMMA,
+    SCRIPT_NAME,
+    SCRIPT_SPRITE,
+    SCRIPT_THING,
+)
 from interpreter import (
     EXAMPLE_SCRIPT,
     GameState,
     build_scene,
+    compile_script,
     format_sprite_declaration,
     resize_sprite_pixels,
-    validate_script,
+    script_syntax_spans,
 )
 
 
@@ -24,7 +35,7 @@ class GameRuntimeTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertEqual(sample_script.splitlines(), EXAMPLE_SCRIPT.splitlines())
-        self.assertEqual(validate_script(sample_script), [])
+        self.assertEqual(compile_script(sample_script), [])
         game = GameState(build_scene(sample_script))
 
         game.click_thing("door")
@@ -74,7 +85,7 @@ sprite palette: (5,1) [0 1 64 128 255]"""
             declaration,
             "sprite drawn: (2,2) [0 220, 32 255]",
         )
-        self.assertEqual(validate_script(script), [])
+        self.assertEqual(compile_script(script), [])
         self.assertEqual(build_scene(script).sprites["drawn"].get_size(), (2, 2))
 
     def test_resizing_sprite_pixels_preserves_existing_art(self) -> None:
@@ -82,6 +93,23 @@ sprite palette: (5,1) [0 1 64 128 255]"""
             resize_sprite_pixels([[12, 34], [56, 78]], 3, 1),
             [[12, 34, 0]],
         )
+
+    def test_script_syntax_spans_colorize_language_parts(self) -> None:
+        thing_spans = dict(script_syntax_spans("thing key: show:true"))
+        sprite_spans = dict(script_syntax_spans("sprite s_door: (4,4) [255]"))
+        check_spans = dict(script_syntax_spans("check c_door.false"))
+        click_spans = dict(script_syntax_spans("key.click:"))
+        comma_spans = dict(script_syntax_spans("thing key: show:true, found:false"))
+
+        self.assertEqual(thing_spans["thing"], SCRIPT_THING)
+        self.assertEqual(thing_spans["key"], SCRIPT_NAME)
+        self.assertEqual(thing_spans["show"], SCRIPT_ATTRIBUTE)
+        self.assertEqual(sprite_spans["sprite"], SCRIPT_SPRITE)
+        self.assertEqual(sprite_spans["s_door"], SCRIPT_NAME)
+        self.assertEqual(check_spans["check"], SCRIPT_CHECK)
+        self.assertEqual(check_spans["c_door"], SCRIPT_NAME)
+        self.assertEqual(click_spans[".click"], SCRIPT_CLICK)
+        self.assertEqual(comma_spans[","], SCRIPT_COMMA)
 
 
 if __name__ == "__main__":

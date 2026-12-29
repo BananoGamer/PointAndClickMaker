@@ -34,6 +34,13 @@ from colors import (
     TEXT_PRIMARY,
     TEXT_SECONDARY,
     WHITE,
+    SCRIPT_ATTRIBUTE,
+    SCRIPT_CHECK,
+    SCRIPT_CLICK,
+    SCRIPT_COMMA,
+    SCRIPT_NAME,
+    SCRIPT_SPRITE,
+    SCRIPT_THING,
 )
 from fonts import BODY_FONT, LABEL_FONT
 from texts import (
@@ -869,6 +876,66 @@ def nearest_cursor_index(line: str, start: int, x: int, font: pygame.font.Font) 
     return start + offset
 
 
+SCRIPT_ATTRIBUTES = {"show", "found", "x", "y", "sprite"}
+
+
+def script_syntax_spans(line: str) -> list[tuple[str, tuple[int, int, int]]]:
+    comment_start = line.find("#")
+    code = line if comment_start < 0 else line[:comment_start]
+    comment = "" if comment_start < 0 else line[comment_start:]
+    keyword_match = re.match(r"^\s*(thing|sprite|check)\b", code)
+    keyword_end = keyword_match.end(1) if keyword_match else -1
+    keyword_name = keyword_match.group(1) if keyword_match else ""
+
+    spans: list[tuple[str, tuple[int, int, int]]] = []
+    token_pattern = re.compile(r"\.click\b|[A-Za-z_][A-Za-z0-9_]*|,")
+    position = 0
+    for match in token_pattern.finditer(code):
+        if match.start() > position:
+            spans.append((code[position:match.start()], TEXT_PRIMARY))
+
+        token = match.group(0)
+        if token == ".click":
+            color = SCRIPT_CLICK
+        elif token == ",":
+            color = SCRIPT_COMMA
+        elif match.start() == keyword_end - len(keyword_name) and keyword_name:
+            color = {
+                "thing": SCRIPT_THING,
+                "sprite": SCRIPT_SPRITE,
+                "check": SCRIPT_CHECK,
+            }[keyword_name]
+        elif token in SCRIPT_ATTRIBUTES:
+            color = SCRIPT_ATTRIBUTE
+        elif token in ("true", "false"):
+            color = TEXT_PRIMARY
+        else:
+            color = SCRIPT_NAME
+
+        spans.append((token, color))
+        position = match.end()
+
+    if position < len(code):
+        spans.append((code[position:], TEXT_PRIMARY))
+    if comment:
+        spans.append((comment, TEXT_SECONDARY))
+    return spans
+
+
+def draw_script_line(
+    screen: pygame.Surface,
+    font: pygame.font.Font,
+    line: str,
+    x: int,
+    y: int,
+) -> None:
+    offset = 0
+    for text, color in script_syntax_spans(line):
+        if text:
+            screen.blit(font.render(text, True, color), (x + offset, y))
+            offset += font.size(text)[0]
+
+
 def draw_text_lines(
     screen: pygame.Surface,
     font: pygame.font.Font,
@@ -1583,7 +1650,13 @@ def main() -> None:
                             BUTTON_PRIMARY,
                             (input_box.x + 10 + left, row_y, right - left, line_height),
                         )
-                screen.blit(text_font.render(line, True, TEXT_PRIMARY), (input_box.x + 10, row_y))
+                draw_script_line(
+                    screen,
+                    text_font,
+                    line,
+                    input_box.x + 10,
+                    row_y,
+                )
 
             if first_row <= cursor_row < first_row + visible_rows:
                 cursor_x = input_box.x + 10 + text_font.size(cursor_lines[-1][0])[0]
