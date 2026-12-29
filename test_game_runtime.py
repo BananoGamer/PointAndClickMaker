@@ -3,6 +3,7 @@ import unittest
 
 import pygame
 
+from colors import BLACK, RED
 from interpreter import (
     EXAMPLE_SCRIPT,
     GameState,
@@ -60,8 +61,8 @@ sprite palette: (5,1) [0 1 64 128 255]"""
         sprite = build_scene(script).sprites["palette"]
         colors = [tuple(sprite.get_at((x, 0))[:3]) for x in range(5)]
 
-        self.assertEqual(colors[0], (0, 0, 0))
-        self.assertEqual(colors[1], (255, 0, 0))
+        self.assertEqual(colors[0], BLACK)
+        self.assertEqual(colors[1], RED)
         self.assertEqual(len(set(colors[1:])), 4)
         self.assertTrue(all(max(color) > min(color) for color in colors[1:]))
 

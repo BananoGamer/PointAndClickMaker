@@ -13,6 +13,8 @@ python interpreter.py
 
 The **Script** tab starts with the playable [Clockwork Observatory example](./clockwork_observatory.pac). Click **Validate** to check a script. Use **Sprites** and **Scene** for previews, or **Run** to play it. Previews and Run require a valid script; **Restart** resets a game.
 
+UI colors and the sprite editor's default/palette choices are centralized in `colors.py`. Font settings are in `fonts.py`, and app labels, prompts, and messages are in `texts.py`.
+
 The script textbox supports clicking or dragging to position/select text; arrow keys, up/down movement, Home/End, and Ctrl+Arrow word movement; Shift navigation to extend a selection; and Ctrl+A/C/X/V/Z/Y for select all, copy, cut, paste, undo, and redo. Tab inserts four spaces. The mouse wheel scrolls the textbox.
 
 ## General rules

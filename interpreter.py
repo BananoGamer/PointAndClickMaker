@@ -5,6 +5,120 @@ from pathlib import Path
 
 import pygame
 
+from colors import (
+    APP_BACKGROUND,
+    BLACK,
+    BUTTON_PRIMARY,
+    CARD_BACKGROUND,
+    CONTROL_BACKGROUND,
+    CURSOR,
+    ERROR_ACCENT,
+    ERROR_TEXT,
+    INPUT_BORDER,
+    PANEL_BACKGROUND,
+    RGB_CHANNEL_MAX_VALUE,
+    SCENE_BACKGROUND,
+    SCENE_BORDER,
+    SCENE_PREVIEW_BACKGROUND,
+    SPRITE_COLOR_MAX_VALUE,
+    SPRITE_DEFAULT_COLOR_VALUE,
+    SPRITE_GRID_BACKGROUND,
+    SPRITE_GRID_BORDER,
+    SPRITE_PALETTE_BRIGHTNESS,
+    SPRITE_PALETTE_SATURATION,
+    SPRITE_PALETTE_VALUES,
+    SPRITE_PREVIEW_BACKGROUND,
+    SPRITE_SWATCH_BORDER,
+    SUCCESS_TEXT,
+    TEXT_BRIGHT,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
+    WHITE,
+)
+from fonts import BODY_FONT, LABEL_FONT
+from texts import (
+    APP_TITLE,
+    COMPILE_ARROW_CHECK_ERROR,
+    COMPILE_BOOLEAN_PROPERTY_ERROR,
+    COMPILE_CHECK_DUPLICATE_ERROR,
+    COMPILE_EMPTY_BLOCK_ERROR,
+    COMPILE_EXPECTED_STATEMENT,
+    COMPILE_FOUND_BOOLEAN_ERROR,
+    COMPILE_INDENT_ERROR,
+    COMPILE_INTEGER_PROPERTY_ERROR,
+    COMPILE_LINE_ERROR,
+    COMPILE_LIST_DUPLICATE_ERROR,
+    COMPILE_MISSING_PROPERTIES_ERROR,
+    COMPILE_MISSING_SCREEN_ERROR,
+    COMPILE_PROPERTY_DUPLICATE_ERROR,
+    COMPILE_PROPERTY_INVALID_ERROR,
+    COMPILE_SCREEN_DUPLICATE_ERROR,
+    COMPILE_SCREEN_ORDER_ERROR,
+    COMPILE_SCREEN_POSITIVE_ERROR,
+    COMPILE_SCREEN_REQUIRED_ERROR,
+    COMPILE_SPRITE_DUPLICATE_ERROR,
+    COMPILE_SPRITE_EXPECTED_ERROR,
+    COMPILE_SPRITE_PIXEL_ERROR,
+    COMPILE_SPRITE_ROW_WIDTH_ERROR,
+    COMPILE_SPRITE_ROWS_ERROR,
+    COMPILE_SPRITE_SIZE_ERROR,
+    COMPILE_THING_DUPLICATE_ERROR,
+    COMPILE_UNKNOWN_CHECK,
+    COMPILE_UNKNOWN_LIST,
+    COMPILE_UNKNOWN_SPRITE,
+    COMPILE_UNKNOWN_THING,
+    GAME_ADDED_MESSAGE,
+    GAME_INITIAL_MESSAGE,
+    GAME_INSPECT_MESSAGE,
+    GAME_INTERACT_MESSAGE,
+    GAME_LOCKED_MESSAGE,
+    GAME_NOTHING_MESSAGE,
+    GAME_WON_MESSAGE,
+    INVALID_THING_PROPERTY,
+    SPRITE_DECLARATION_NAME_ERROR,
+    SPRITE_DECLARATION_RECTANGLE_ERROR,
+    SPRITE_DECLARATION_VALUE_ERROR,
+    TAB_RUN,
+    TAB_SCENE,
+    TAB_SCRIPT,
+    TAB_SPRITES,
+    UI_BACK_TO_SPRITES,
+    UI_CLIPBOARD_ERROR,
+    UI_COMPILE,
+    UI_COMPILE_ERRORS,
+    UI_COPY_CODE,
+    UI_DEFAULT_SPRITE_DIMENSION,
+    UI_DEFAULT_SPRITE_NAME,
+    UI_DRAW_SPRITE,
+    UI_EMPTY_VALUE,
+    UI_FIX_SCRIPT,
+    UI_GENERATED_CODE,
+    UI_INITIAL_OUTPUT,
+    UI_INVALID_DIMENSIONS,
+    UI_INVALID_SPRITE_CODE,
+    UI_INVALID_SPRITE_DIMENSIONS,
+    UI_INVALID_SPRITE_FORM,
+    UI_LANGUAGE_OUTPUT_HEADER,
+    UI_LANGUAGE_REFERENCE,
+    UI_NONE_VALUE,
+    UI_NO_SPRITES,
+    UI_NO_SYNTAX_ERRORS,
+    UI_PALETTE_INSTRUCTIONS,
+    UI_PARSER_OUTPUT_HEADER,
+    UI_PREVIEW_ERROR,
+    UI_RESTART,
+    UI_RUN_INSTRUCTIONS,
+    UI_SCENE_PREVIEW_TITLE,
+    UI_SPRITE_COPIED,
+    UI_SPRITE_COPIED_PREFIX,
+    UI_SPRITE_CARD_TITLE,
+    UI_SPRITE_HEIGHT_LABEL,
+    UI_SPRITE_NAME_LABEL,
+    UI_SPRITE_PREVIEW_TITLE,
+    UI_SPRITE_WIDTH_LABEL,
+    UI_VALID_EXAMPLE_OUTPUT,
+)
+
 
 NAME = r"[A-Za-z_][A-Za-z0-9_]*"
 LANGUAGE_REFERENCE = Path(__file__).with_name("LANGUAGE.md").read_text(encoding="utf-8")
@@ -92,18 +206,28 @@ SPRITE_DECLARATION = rf"sprite\s+({NAME}):\s*\((\d+)\s*,\s*(\d+)\)\s*\[(.*)\]"
 
 def _sprite_pixel_color(value: int) -> tuple[int, int, int]:
     if value == 0:
-        return (0, 0, 0)
-    red, green, blue = colorsys.hsv_to_rgb((value - 1) / 255, 1, 1)
-    return (round(red * 255), round(green * 255), round(blue * 255))
+        return BLACK
+    red, green, blue = colorsys.hsv_to_rgb(
+        (value - 1) / SPRITE_COLOR_MAX_VALUE,
+        SPRITE_PALETTE_SATURATION,
+        SPRITE_PALETTE_BRIGHTNESS,
+    )
+    return (
+        round(red * RGB_CHANNEL_MAX_VALUE),
+        round(green * RGB_CHANNEL_MAX_VALUE),
+        round(blue * RGB_CHANNEL_MAX_VALUE),
+    )
 
 
 def format_sprite_declaration(name: str, pixels: list[list[int]]) -> str:
     if not re.fullmatch(NAME, name):
-        raise ValueError("Sprite name must start with a letter or underscore.")
+        raise ValueError(SPRITE_DECLARATION_NAME_ERROR)
     if not pixels or not pixels[0] or any(len(row) != len(pixels[0]) for row in pixels):
-        raise ValueError("Sprite pixels must form a non-empty rectangle.")
-    if any(not 0 <= value <= 255 for row in pixels for value in row):
-        raise ValueError("Sprite pixel values must be from 0 to 255.")
+        raise ValueError(SPRITE_DECLARATION_RECTANGLE_ERROR)
+    if any(not 0 <= value <= SPRITE_COLOR_MAX_VALUE for row in pixels for value in row):
+        raise ValueError(
+            SPRITE_DECLARATION_VALUE_ERROR.format(maximum=SPRITE_COLOR_MAX_VALUE)
+        )
     width, height = len(pixels[0]), len(pixels)
     rows = ", ".join(" ".join(str(value) for value in row) for row in pixels)
     return f"sprite {name}: ({width},{height}) [{rows}]"
@@ -157,7 +281,7 @@ class Dependency:
     is_check: bool
 
 
-def _validate_statement(
+def _compile_statement(
     statement: str, things: set[str], checks: set[str], lists: set[str], sprites: set[str]
 ) -> str | None:
     match = re.fullmatch(rf"({NAME})\.found:\s*(.+)", statement)
@@ -167,37 +291,41 @@ def _validate_statement(
             if values in ("true", "false"):
                 return None
             if list_name not in lists:
-                return "'found' must be true or false."
+                return COMPILE_FOUND_BOOLEAN_ERROR
         if list_name not in lists:
-            return f"Unknown list '{list_name}'."
+                return COMPILE_UNKNOWN_LIST.format(name=list_name)
         names = [name.strip() for name in values.split(",")]
         for name in names:
             if not re.fullmatch(NAME, name) or name not in things:
-                return f"Unknown thing '{name}'."
+                return COMPILE_UNKNOWN_THING.format(name=name)
         return None
 
     match = re.fullmatch(rf"({NAME})\.(true|false)", statement)
     if match:
-        return None if match.group(1) in checks else f"Unknown check '{match.group(1)}'."
+        return (
+            None
+            if match.group(1) in checks
+            else COMPILE_UNKNOWN_CHECK.format(name=match.group(1))
+        )
 
     match = re.fullmatch(rf"({NAME})\.sprite:\s*({NAME})", statement)
     if match:
         thing, sprite = match.groups()
         if thing not in things:
-            return f"Unknown thing '{thing}'."
+            return COMPILE_UNKNOWN_THING.format(name=thing)
         if sprite not in sprites:
-            return f"Unknown sprite '{sprite}'."
+            return COMPILE_UNKNOWN_SPRITE.format(name=sprite)
         return None
 
     match = re.fullmatch(rf"({NAME})\.(show|found|x|y):\s*(.+)", statement)
     if match:
         thing, prop, value = match.groups()
         if thing not in things:
-            return f"Unknown thing '{thing}'."
+            return COMPILE_UNKNOWN_THING.format(name=thing)
         if prop in ("show", "found") and value not in ("true", "false"):
-            return f"'{prop}' must be true or false."
+            return COMPILE_BOOLEAN_PROPERTY_ERROR.format(property=prop)
         if prop in ("x", "y") and not re.fullmatch(r"-?\d+", value):
-            return f"'{prop}' must be an integer."
+            return COMPILE_INTEGER_PROPERTY_ERROR.format(property=prop)
         return None
 
     match = re.fullmatch(rf"(.+?)\s*->\s*({NAME}(?:\.(?:true|false))?)", statement)
@@ -209,25 +337,25 @@ def _validate_statement(
             if list_item:
                 list_name, name = list_item.groups()
                 if list_name not in lists:
-                    return f"Unknown list '{list_name}'."
+                    return COMPILE_UNKNOWN_LIST.format(name=list_name)
             else:
                 name = source
             if not re.fullmatch(NAME, name) or name not in things:
-                return f"Unknown thing '{name}'."
+                return COMPILE_UNKNOWN_THING.format(name=name)
         if "." in target:
             check, state = target.split(".", 1)
             if check not in checks:
-                return f"Unknown check '{check}'."
+                return COMPILE_UNKNOWN_CHECK.format(name=check)
             if state != "true":
-                return "An arrow can set a check to true; use '.true' as its target."
+                return COMPILE_ARROW_CHECK_ERROR
         elif target not in things:
-            return f"Unknown thing '{target}'."
+            return COMPILE_UNKNOWN_THING.format(name=target)
         return None
 
-    return "Expected a property assignment, list update, or arrow rule."
+    return COMPILE_EXPECTED_STATEMENT
 
 
-def validate_script(script: str) -> list[str]:
+def compile_script(script: str) -> list[str]:
     errors: list[str] = []
     things: set[str] = set()
     checks: set[str] = set()
@@ -240,7 +368,7 @@ def validate_script(script: str) -> list[str]:
     block_actions = 0
 
     def error(line_number: int, message: str) -> None:
-        errors.append(f"Line {line_number}: {message}")
+        errors.append(COMPILE_LINE_ERROR.format(line=line_number, message=message))
 
     for line_number, raw_line in enumerate(script.splitlines(), start=1):
         uncommented = raw_line.split("#", 1)[0].rstrip()
@@ -251,16 +379,16 @@ def validate_script(script: str) -> list[str]:
         statement = uncommented.strip()
         if indentation:
             if block_kind is None:
-                error(line_number, "Indented statements must be inside a click or membership block.")
+                error(line_number, COMPILE_INDENT_ERROR)
             else:
-                message = _validate_statement(statement, things, checks, lists, sprites)
+                message = _compile_statement(statement, things, checks, lists, sprites)
                 if message:
                     error(line_number, message)
                 block_actions += 1
             continue
 
         if block_kind is not None and block_actions == 0:
-            error(block_line, "A block must contain at least one indented statement.")
+            error(block_line, COMPILE_EMPTY_BLOCK_ERROR)
         block_kind = None
         block_actions = 0
 
@@ -268,71 +396,87 @@ def validate_script(script: str) -> list[str]:
         if match:
             axis, value = match.groups()
             if saw_non_screen:
-                error(line_number, "Screen dimensions must appear before other statements.")
+                error(line_number, COMPILE_SCREEN_ORDER_ERROR)
             if axis in screen_values:
-                error(line_number, f"screen.{axis} is declared more than once.")
+                error(line_number, COMPILE_SCREEN_DUPLICATE_ERROR.format(axis=axis))
             if int(value) <= 0:
-                error(line_number, "Screen dimensions must be greater than zero.")
+                error(line_number, COMPILE_SCREEN_POSITIVE_ERROR)
             screen_values.add(axis)
             continue
 
         if not saw_non_screen and screen_values != {"x", "y"}:
-            error(line_number, "Declare both screen.x and screen.y before other statements.")
+            error(line_number, COMPILE_SCREEN_REQUIRED_ERROR)
         saw_non_screen = True
 
         match = re.fullmatch(rf"thing\s+({NAME})\s*:\s*(.+)", statement)
         if match:
             name, properties_text = match.groups()
             if name in things:
-                error(line_number, f"Thing '{name}' is declared more than once.")
+                error(line_number, COMPILE_THING_DUPLICATE_ERROR.format(name=name))
                 continue
             properties: dict[str, str] = {}
             for entry in properties_text.split(","):
                 property_match = re.fullmatch(r"\s*(show|found|x|y)\s*:\s*(\S+)\s*", entry)
                 if not property_match:
-                    error(line_number, f"Invalid thing property '{entry.strip()}'.")
+                    error(
+                        line_number,
+                        COMPILE_PROPERTY_INVALID_ERROR.format(property=entry.strip()),
+                    )
                     continue
                 prop, value = property_match.groups()
                 if prop in properties:
-                    error(line_number, f"Property '{prop}' is declared more than once.")
+                    error(
+                        line_number,
+                        COMPILE_PROPERTY_DUPLICATE_ERROR.format(property=prop),
+                    )
                     continue
                 properties[prop] = value
                 if prop in ("show", "found") and value not in ("true", "false"):
-                    error(line_number, f"'{prop}' must be true or false.")
+                    error(line_number, COMPILE_BOOLEAN_PROPERTY_ERROR.format(property=prop))
                 if prop in ("x", "y") and not re.fullmatch(r"-?\d+", value):
-                    error(line_number, f"'{prop}' must be an integer.")
+                    error(line_number, COMPILE_INTEGER_PROPERTY_ERROR.format(property=prop))
             missing = {"show", "found", "x", "y"} - properties.keys()
             if missing:
-                error(line_number, "Missing thing properties: " + ", ".join(sorted(missing)) + ".")
+                error(
+                    line_number,
+                    COMPILE_MISSING_PROPERTIES_ERROR.format(
+                        properties=", ".join(sorted(missing))
+                    ),
+                )
             things.add(name)
             continue
 
         if statement.startswith("sprite "):
             match = re.fullmatch(SPRITE_DECLARATION, statement)
             if not match:
-                error(line_number, "Expected sprite name, dimensions, and pixel rows.")
+                error(line_number, COMPILE_SPRITE_EXPECTED_ERROR)
                 continue
             name, width_text, height_text, pixels_text = match.groups()
             width, height = int(width_text), int(height_text)
             valid = True
             if name in sprites:
-                error(line_number, f"Sprite '{name}' is declared more than once.")
+                error(line_number, COMPILE_SPRITE_DUPLICATE_ERROR.format(name=name))
                 valid = False
             if width <= 0 or height <= 0:
-                error(line_number, "Sprite dimensions must be greater than zero.")
+                error(line_number, COMPILE_SPRITE_SIZE_ERROR)
                 valid = False
 
             rows = [row.split() for row in pixels_text.split(",")]
             if len(rows) != height:
-                error(line_number, f"Sprite needs exactly {height} comma-separated rows.")
+                error(line_number, COMPILE_SPRITE_ROWS_ERROR.format(rows=height))
                 valid = False
             for row in rows:
                 if len(row) != width:
-                    error(line_number, f"Each sprite row needs exactly {width} pixel values.")
+                    error(line_number, COMPILE_SPRITE_ROW_WIDTH_ERROR.format(width=width))
                     valid = False
                 for pixel in row:
                     if not re.fullmatch(r"\d+", pixel) or not 0 <= int(pixel) <= 255:
-                        error(line_number, "Each pixel must be an integer from 0 to 255.")
+                        error(
+                            line_number,
+                            COMPILE_SPRITE_PIXEL_ERROR.format(
+                                maximum=SPRITE_COLOR_MAX_VALUE
+                            ),
+                        )
                         valid = False
             if valid:
                 sprites.add(name)
@@ -342,21 +486,21 @@ def validate_script(script: str) -> list[str]:
         if match:
             name, values = match.groups()
             if name in lists:
-                error(line_number, f"List '{name}' is already declared.")
+                error(line_number, COMPILE_LIST_DUPLICATE_ERROR.format(name=name))
                 continue
             lists.add(name)
             if values.strip():
                 for item in values.split(","):
                     thing_name = item.strip()
                     if not re.fullmatch(NAME, thing_name) or thing_name not in things:
-                        error(line_number, f"Unknown thing '{thing_name}'.")
+                        error(line_number, COMPILE_UNKNOWN_THING.format(name=thing_name))
             continue
 
         match = re.fullmatch(rf"check\s+({NAME})\.(true|false)", statement)
         if match:
             name, _ = match.groups()
             if name in checks:
-                error(line_number, f"Check '{name}' is declared more than once.")
+                error(line_number, COMPILE_CHECK_DUPLICATE_ERROR.format(name=name))
             checks.add(name)
             continue
 
@@ -364,7 +508,7 @@ def validate_script(script: str) -> list[str]:
         if match:
             thing = match.group(1)
             if thing not in things:
-                error(line_number, f"Unknown thing '{thing}'.")
+                error(line_number, COMPILE_UNKNOWN_THING.format(name=thing))
             block_kind = "click"
             block_line = line_number
             continue
@@ -373,22 +517,26 @@ def validate_script(script: str) -> list[str]:
         if match:
             thing, list_name = match.groups()
             if thing not in things:
-                error(line_number, f"Unknown thing '{thing}'.")
+                error(line_number, COMPILE_UNKNOWN_THING.format(name=thing))
             if list_name not in lists:
-                error(line_number, f"Unknown list '{list_name}'.")
+                error(line_number, COMPILE_UNKNOWN_LIST.format(name=list_name))
             block_kind = "membership"
             block_line = line_number
             continue
 
-        message = _validate_statement(statement, things, checks, lists, sprites)
+        message = _compile_statement(statement, things, checks, lists, sprites)
         if message:
             error(line_number, message)
 
     if block_kind is not None and block_actions == 0:
-        error(block_line, "A block must contain at least one indented statement.")
+        error(block_line, COMPILE_EMPTY_BLOCK_ERROR)
     if screen_values != {"x", "y"}:
         missing = {"x", "y"} - screen_values
-        errors.append("Missing screen dimensions: " + ", ".join(f"screen.{axis}" for axis in sorted(missing)) + ".")
+        errors.append(
+            COMPILE_MISSING_SCREEN_ERROR.format(
+                dimensions=", ".join(f"screen.{axis}" for axis in sorted(missing))
+            )
+        )
     return errors
 
 
@@ -437,10 +585,14 @@ def build_scene(script: str) -> Scene:
             for entry in values.split(","):
                 property_match = re.fullmatch(r"\s*(show|found|x|y)\s*:\s*(\S+)\s*", entry)
                 if property_match is None:
-                    raise ValueError(f"Invalid thing property: {entry.strip()}")
+                    raise ValueError(
+                        INVALID_THING_PROPERTY.format(property=entry.strip())
+                    )
                 prop, value = property_match.groups()
                 if prop is None or value is None:
-                    raise ValueError(f"Invalid thing property: {entry.strip()}")
+                    raise ValueError(
+                        INVALID_THING_PROPERTY.format(property=entry.strip())
+                    )
                 properties[prop] = value
             things[name] = Thing(
                 show=properties["show"] == "true",
@@ -527,7 +679,7 @@ def build_scene(script: str) -> Scene:
 class GameState:
     def __init__(self, scene: Scene) -> None:
         self.scene = scene
-        self.message = "Explore the room. Click objects to interact."
+        self.message = GAME_INITIAL_MESSAGE
         self.won = False
         self._execute_actions(scene.initial_actions, refresh=False)
         self._refresh_conditions()
@@ -647,22 +799,22 @@ class GameState:
     def click_thing(self, name: str) -> None:
         missing = self._blocked_requirements(name)
         if missing:
-            self.message = "Locked. Still needed: " + ", ".join(missing) + "."
+            self.message = GAME_LOCKED_MESSAGE.format(items=", ".join(missing))
             return
 
         before_inventory = self.scene.lists["inventory"].copy()
         actions = self.scene.click_actions.get(name, [])
         self._execute_actions(actions)
         if self.won:
-            self.message = "Puzzle solved!"
+            self.message = GAME_WON_MESSAGE
         else:
             added = self.scene.lists["inventory"] - before_inventory
             if added:
-                self.message = "Added to inventory: " + ", ".join(sorted(added)) + "."
+                self.message = GAME_ADDED_MESSAGE.format(items=", ".join(sorted(added)))
             elif actions:
-                self.message = "You interact with " + name + "."
+                self.message = GAME_INTERACT_MESSAGE.format(name=name)
             else:
-                self.message = "You inspect " + name + "."
+                self.message = GAME_INSPECT_MESSAGE.format(name=name)
 
     def click_at(self, position: tuple[int, int]) -> None:
         for name, thing in reversed(list(self.scene.things.items())):
@@ -672,7 +824,7 @@ class GameState:
             if pygame.Rect(thing.x, thing.y, sprite.get_width(), sprite.get_height()).collidepoint(position):
                 self.click_thing(name)
                 return
-        self.message = "Nothing there. Try clicking an object."
+        self.message = GAME_NOTHING_MESSAGE
 
 
 def wrap_lines(text: str, font: pygame.font.Font, width: int) -> list[str]:
@@ -757,10 +909,10 @@ def draw_sprite_gallery(
     font: pygame.font.Font,
     scroll: int,
 ) -> int:
-    screen.blit(font.render("Sprite preview (rainbow palette)", True, (235, 238, 244)), (24, 56))
-    pygame.draw.rect(screen, (40, 45, 56), viewport, border_radius=6)
+    screen.blit(font.render(UI_SPRITE_PREVIEW_TITLE, True, TEXT_PRIMARY), (24, 56))
+    pygame.draw.rect(screen, PANEL_BACKGROUND, viewport, border_radius=6)
     if not scene.sprites:
-        screen.blit(font.render("No sprites are declared.", True, (200, 205, 215)), (viewport.x + 16, viewport.y + 16))
+        screen.blit(font.render(UI_NO_SPRITES, True, TEXT_SECONDARY), (viewport.x + 16, viewport.y + 16))
         return 0
 
     columns = 3
@@ -783,13 +935,21 @@ def draw_sprite_gallery(
             card_width,
             card_height,
         )
-        pygame.draw.rect(screen, (58, 65, 78), card, border_radius=5)
+        pygame.draw.rect(screen, CARD_BACKGROUND, card, border_radius=5)
         screen.blit(
-            font.render(f"{name} ({sprite.get_width()} x {sprite.get_height()})", True, (235, 238, 244)),
+            font.render(
+                UI_SPRITE_CARD_TITLE.format(
+                    name=name,
+                    width=sprite.get_width(),
+                    height=sprite.get_height(),
+                ),
+                True,
+                TEXT_PRIMARY,
+            ),
             (card.x + 10, card.y + 8),
         )
         image_area = pygame.Rect(card.x + 10, card.y + 36, card.width - 20, card.height - 46)
-        pygame.draw.rect(screen, (150, 150, 150), image_area)
+        pygame.draw.rect(screen, SPRITE_PREVIEW_BACKGROUND, image_area)
         scale = min(
             12,
             image_area.width / sprite.get_width(),
@@ -812,11 +972,15 @@ def draw_scene_preview(
     font: pygame.font.Font,
 ) -> None:
     screen.blit(
-        font.render(f"Scene preview ({scene.width} x {scene.height})", True, (235, 238, 244)),
+        font.render(
+            UI_SCENE_PREVIEW_TITLE.format(width=scene.width, height=scene.height),
+            True,
+            TEXT_PRIMARY,
+        ),
         (24, 56),
     )
     scale, scene_rect = scene_viewport_transform(scene, viewport)
-    pygame.draw.rect(screen, (76, 91, 108), scene_rect)
+    pygame.draw.rect(screen, SCENE_PREVIEW_BACKGROUND, scene_rect)
     previous_clip = screen.get_clip()
     screen.set_clip(scene_rect)
     for thing in scene.things.values():
@@ -834,7 +998,7 @@ def draw_scene_preview(
         )
         screen.blit(image, position)
     screen.set_clip(previous_clip)
-    pygame.draw.rect(screen, (130, 145, 165), scene_rect, 1)
+    pygame.draw.rect(screen, SCENE_BORDER, scene_rect, 1)
 
 
 def scene_viewport_transform(scene: Scene, viewport: pygame.Rect) -> tuple[float, pygame.Rect]:
@@ -859,9 +1023,9 @@ def draw_game_view(
     restart_button: pygame.Rect,
 ) -> None:
     scene = game.scene
-    screen.blit(font.render("Run the game - click objects; press Esc to return", True, (235, 238, 244)), (24, 56))
+    screen.blit(font.render(UI_RUN_INSTRUCTIONS, True, TEXT_PRIMARY), (24, 56))
     scale, scene_rect = scene_viewport_transform(scene, viewport)
-    pygame.draw.rect(screen, (60, 68, 80), scene_rect)
+    pygame.draw.rect(screen, SCENE_BACKGROUND, scene_rect)
     previous_clip = screen.get_clip()
     screen.set_clip(scene_rect)
     for name, thing in scene.things.items():
@@ -878,16 +1042,16 @@ def draw_game_view(
             scene_rect.y + int(thing.y * scale),
         )
         screen.blit(image, position)
-        label = small_font.render(name, True, (245, 245, 245))
+        label = small_font.render(name, True, TEXT_BRIGHT)
         screen.blit(label, (position[0], position[1] + size[1] + 2))
     screen.set_clip(previous_clip)
-    pygame.draw.rect(screen, (130, 145, 165), scene_rect, 1)
+    pygame.draw.rect(screen, SCENE_BORDER, scene_rect, 1)
 
-    pygame.draw.rect(screen, (40, 45, 56), footer, border_radius=6)
-    inventory = ", ".join(sorted(scene.lists["inventory"])) or "(empty)"
+    pygame.draw.rect(screen, PANEL_BACKGROUND, footer, border_radius=6)
+    inventory = ", ".join(sorted(scene.lists["inventory"])) or UI_EMPTY_VALUE
     checks = ", ".join(
         f"{name}={str(value).lower()}" for name, value in scene.checks.items()
-    ) or "(none)"
+    ) or UI_NONE_VALUE
     draw_text_lines(
         screen,
         font,
@@ -896,19 +1060,19 @@ def draw_game_view(
         footer.y + 10,
         footer.width - restart_button.width - 44,
         4,
-        (235, 238, 244),
+        TEXT_PRIMARY,
     )
-    pygame.draw.rect(screen, (61, 110, 171), restart_button, border_radius=5)
-    screen.blit(small_font.render("Restart", True, (255, 255, 255)), (restart_button.x + 25, restart_button.y + 10))
+    pygame.draw.rect(screen, BUTTON_PRIMARY, restart_button, border_radius=5)
+    screen.blit(small_font.render(UI_RESTART, True, WHITE), (restart_button.x + 25, restart_button.y + 10))
 
 
 def main() -> None:
     pygame.init()
     pygame.key.start_text_input()
     screen = pygame.display.set_mode((1000, 680))
-    pygame.display.set_caption("Point and Click Maker")
-    text_font = pygame.font.SysFont("consolas", 17)
-    label_font = pygame.font.SysFont(None, 26)
+    pygame.display.set_caption(APP_TITLE)
+    text_font = pygame.font.SysFont(*BODY_FONT)
+    label_font = pygame.font.SysFont(*LABEL_FONT)
     script = EXAMPLE_SCRIPT
     cursor = 0
     selection_anchor: int | None = None
@@ -920,27 +1084,27 @@ def main() -> None:
     undo_stack: list[tuple[str, int, int | None]] = []
     redo_stack: list[tuple[str, int, int | None]] = []
     clipboard_initialized = False
-    current_tab = "Script"
+    current_tab = TAB_SCRIPT
     scene: Scene | None = None
     game_state: GameState | None = None
     preview_errors = ""
     sprite_scroll = 0
     sprite_editor_open = False
-    sprite_name = "new_sprite"
-    sprite_width_text = "8"
-    sprite_height_text = "8"
+    sprite_name = UI_DEFAULT_SPRITE_NAME
+    sprite_width_text = UI_DEFAULT_SPRITE_DIMENSION
+    sprite_height_text = UI_DEFAULT_SPRITE_DIMENSION
     sprite_pixels = [[0 for _ in range(8)] for _ in range(8)]
-    sprite_color = 220
+    sprite_color = SPRITE_DEFAULT_COLOR_VALUE
     sprite_focus: str | None = None
     sprite_code_scroll = 0
     sprite_painting = False
     sprite_editor_message = ""
-    output = "Enter a script and click Validate.\n\nValid example:\n" + EXAMPLE_SCRIPT
+    output = UI_INITIAL_OUTPUT + EXAMPLE_SCRIPT
     tabs = {
-        "Script": pygame.Rect(24, 16, 110, 34),
-        "Sprites": pygame.Rect(142, 16, 110, 34),
-        "Scene": pygame.Rect(260, 16, 110, 34),
-        "Run": pygame.Rect(378, 16, 110, 34),
+        TAB_SCRIPT: pygame.Rect(24, 16, 110, 34),
+        TAB_SPRITES: pygame.Rect(142, 16, 110, 34),
+        TAB_SCENE: pygame.Rect(260, 16, 110, 34),
+        TAB_RUN: pygame.Rect(378, 16, 110, 34),
     }
     input_box = pygame.Rect(24, 90, 466, 520)
     output_box = pygame.Rect(510, 90, 466, 520)
@@ -955,23 +1119,23 @@ def main() -> None:
     sprite_grid_area = pygame.Rect(38, 172, 512, 386)
     sprite_code_panel = pygame.Rect(580, 112, 396, 462)
     sprite_copy_button = pygame.Rect(824, 588, 152, 42)
-    sprite_palette_values = [0, 32, 64, 96, 128, 160, 192, 224, 255]
+    sprite_palette_values = SPRITE_PALETTE_VALUES
     sprite_palette_buttons = [
         pygame.Rect(30 + index * 56, 592, 46, 32)
         for index in range(len(sprite_palette_values))
     ]
     run_viewport = pygame.Rect(24, 84, 952, 430)
     run_footer = pygame.Rect(24, 526, 952, 108)
-    validate_button = pygame.Rect(24, 625, 170, 42)
+    compile_button = pygame.Rect(24, 625, 170, 42)
     restart_button = pygame.Rect(840, 560, 120, 44)
     running = True
 
     def select_tab(name: str) -> None:
         nonlocal current_tab, scene, game_state, preview_errors, sprite_scroll
         current_tab = name
-        if name == "Script":
+        if name == TAB_SCRIPT:
             return
-        errors = validate_script(script)
+        errors = compile_script(script)
         if errors:
             scene = None
             game_state = None
@@ -979,13 +1143,13 @@ def main() -> None:
             return
         try:
             scene = build_scene(script)
-            game_state = GameState(scene) if name == "Run" else None
+            game_state = GameState(scene) if name == TAB_RUN else None
             preview_errors = ""
             sprite_scroll = 0
         except (MemoryError, pygame.error, ValueError) as error:
             scene = None
             game_state = None
-            preview_errors = f"Could not build preview: {error}"
+            preview_errors = UI_PREVIEW_ERROR.format(error=error)
 
     def selected_range() -> tuple[int, int] | None:
         if selection_anchor is None or selection_anchor == cursor:
@@ -1026,7 +1190,7 @@ def main() -> None:
             pygame.scrap.put(pygame.SCRAP_TEXT, script[start:end].encode("utf-8"))
             return True
         except pygame.error as error:
-            set_output(f"Clipboard error: {error}")
+            set_output(UI_CLIPBOARD_ERROR.format(error=error))
             return False
 
     def paste_clipboard() -> None:
@@ -1036,7 +1200,7 @@ def main() -> None:
             if content:
                 replace_selection(content.decode("utf-8", errors="replace").rstrip("\x00"))
         except pygame.error as error:
-            set_output(f"Clipboard error: {error}")
+            set_output(UI_CLIPBOARD_ERROR.format(error=error))
 
     def set_output(text: str) -> None:
         nonlocal output
@@ -1056,7 +1220,7 @@ def main() -> None:
         nonlocal sprite_pixels, sprite_editor_message
         dimensions = sprite_dimensions()
         if dimensions is None:
-            sprite_editor_message = "Dimensions must be between 1 and 32."
+            sprite_editor_message = UI_INVALID_DIMENSIONS
             return
         sprite_pixels = resize_sprite_pixels(sprite_pixels, *dimensions)
         sprite_editor_message = ""
@@ -1091,14 +1255,14 @@ def main() -> None:
         nonlocal sprite_editor_message
         declaration = sprite_declaration()
         if declaration is None:
-            sprite_editor_message = "Enter a valid name and dimensions (1-32)."
+            sprite_editor_message = UI_INVALID_SPRITE_FORM
             return
         try:
             initialize_clipboard()
             pygame.scrap.put(pygame.SCRAP_TEXT, declaration.encode("utf-8"))
-            sprite_editor_message = "Sprite code copied. Paste it into the Script tab."
+            sprite_editor_message = UI_SPRITE_COPIED
         except pygame.error as error:
-            sprite_editor_message = f"Clipboard error: {error}"
+            sprite_editor_message = UI_CLIPBOARD_ERROR.format(error=error)
 
     def undo_edit() -> None:
         nonlocal script, cursor, selection_anchor, preferred_x
@@ -1157,37 +1321,41 @@ def main() -> None:
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.MOUSEWHEEL:
-                if current_tab == "Sprites":
+                if current_tab == TAB_SPRITES:
                     if sprite_editor_open and sprite_code_panel.collidepoint(pygame.mouse.get_pos()):
                         sprite_code_scroll = max(0, sprite_code_scroll - event.y * 3)
                     elif not sprite_editor_open:
                         sprite_scroll = max(0, sprite_scroll - event.y)
-                elif current_tab == "Script" and input_box.collidepoint(pygame.mouse.get_pos()):
+                elif current_tab == TAB_SCRIPT and input_box.collidepoint(pygame.mouse.get_pos()):
                     input_scroll = max(0, input_scroll - event.y * 3)
                     follow_cursor = False
-                elif current_tab == "Script" and output_box.collidepoint(pygame.mouse.get_pos()):
+                elif current_tab == TAB_SCRIPT and output_box.collidepoint(pygame.mouse.get_pos()):
                     output_scroll = max(0, output_scroll - event.y * 3)
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 selected_tab = next((name for name, rect in tabs.items() if rect.collidepoint(event.pos)), None)
                 if selected_tab:
                     mouse_selecting = False
                     select_tab(selected_tab)
-                elif current_tab == "Script" and event.button == 1 and input_box.collidepoint(event.pos):
+                elif current_tab == TAB_SCRIPT and event.button == 1 and input_box.collidepoint(event.pos):
                     cursor = cursor_at_position(event.pos)
                     selection_anchor = cursor
                     preferred_x = None
                     mouse_selecting = True
                     follow_cursor = True
-                elif current_tab == "Script" and validate_button.collidepoint(event.pos):
+                elif current_tab == TAB_SCRIPT and compile_button.collidepoint(event.pos):
                     mouse_selecting = False
-                    errors = validate_script(script)
-                    output = "Errors:\n" + "\n".join(errors) if errors else "No syntax errors."
-                    output += "\n\nValid example:\n" + EXAMPLE_SCRIPT
-                elif current_tab == "Sprites" and not sprite_editor_open and sprite_new_button.collidepoint(event.pos):
+                    errors = compile_script(script)
+                    output = (
+                        UI_COMPILE_ERRORS + "\n".join(errors)
+                        if errors
+                        else UI_NO_SYNTAX_ERRORS
+                    )
+                    output += UI_VALID_EXAMPLE_OUTPUT + EXAMPLE_SCRIPT
+                elif current_tab == TAB_SPRITES and not sprite_editor_open and sprite_new_button.collidepoint(event.pos):
                     sprite_editor_open = True
                     sprite_focus = None
                     sprite_editor_message = ""
-                elif current_tab == "Sprites" and sprite_editor_open and event.button in (1, 3):
+                elif current_tab == TAB_SPRITES and sprite_editor_open and event.button in (1, 3):
                     if event.button == 1 and sprite_back_button.collidepoint(event.pos):
                         sprite_editor_open = False
                         sprite_focus = None
@@ -1220,9 +1388,9 @@ def main() -> None:
                                 sprite_color if event.button == 1 else 0,
                             )
                             sprite_painting = True
-                elif current_tab == "Run" and game_state is not None and event.button == 1:
+                elif current_tab == TAB_RUN and game_state is not None and event.button == 1:
                     if restart_button.collidepoint(event.pos):
-                        select_tab("Run")
+                        select_tab(TAB_RUN)
                     elif run_viewport.collidepoint(event.pos):
                         scale, scene_rect = scene_viewport_transform(game_state.scene, run_viewport)
                         if scene_rect.collidepoint(event.pos):
@@ -1231,12 +1399,12 @@ def main() -> None:
                                 int((event.pos[1] - scene_rect.y) / scale),
                             )
                             game_state.click_at(world_position)
-                elif current_tab == "Sprites" and not sprite_editor_open and event.button in (4, 5):
+                elif current_tab == TAB_SPRITES and not sprite_editor_open and event.button in (4, 5):
                     sprite_scroll = max(0, sprite_scroll + (1 if event.button == 5 else -1))
-                elif current_tab == "Script" and event.button in (4, 5) and input_box.collidepoint(event.pos):
+                elif current_tab == TAB_SCRIPT and event.button in (4, 5) and input_box.collidepoint(event.pos):
                     input_scroll = max(0, input_scroll + (3 if event.button == 5 else -3))
                     follow_cursor = False
-                elif current_tab == "Script" and event.button in (4, 5) and output_box.collidepoint(event.pos):
+                elif current_tab == TAB_SCRIPT and event.button in (4, 5) and output_box.collidepoint(event.pos):
                     output_scroll = max(0, output_scroll + (3 if event.button == 5 else -3))
                 else:
                     mouse_selecting = False
@@ -1251,10 +1419,10 @@ def main() -> None:
                 sprite_painting = False
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 3:
                 sprite_painting = False
-            elif event.type == pygame.TEXTINPUT and current_tab == "Script":
+            elif event.type == pygame.TEXTINPUT and current_tab == TAB_SCRIPT:
                 replace_selection(event.text)
                 follow_cursor = True
-            elif event.type == pygame.TEXTINPUT and current_tab == "Sprites" and sprite_editor_open:
+            elif event.type == pygame.TEXTINPUT and current_tab == TAB_SPRITES and sprite_editor_open:
                 if sprite_focus == "name" and re.fullmatch(r"[A-Za-z0-9_]+", event.text):
                     sprite_name += event.text
                     sprite_editor_message = ""
@@ -1265,12 +1433,12 @@ def main() -> None:
                         sprite_height_text += event.text
                     sync_sprite_dimensions()
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE and current_tab == "Sprites" and sprite_editor_open:
+                if event.key == pygame.K_ESCAPE and current_tab == TAB_SPRITES and sprite_editor_open:
                     sprite_editor_open = False
                     sprite_focus = None
-                elif event.key == pygame.K_ESCAPE and current_tab != "Script":
-                    select_tab("Script")
-                elif current_tab == "Script":
+                elif event.key == pygame.K_ESCAPE and current_tab != TAB_SCRIPT:
+                    select_tab(TAB_SCRIPT)
+                elif current_tab == TAB_SCRIPT:
                     follow_cursor = True
                     control = bool(event.mod & pygame.KMOD_CTRL)
                     shift = bool(event.mod & pygame.KMOD_SHIFT)
@@ -1357,7 +1525,7 @@ def main() -> None:
                         replace_selection("\n")
                     elif event.key == pygame.K_TAB:
                         replace_selection("    ")
-                elif current_tab == "Sprites" and sprite_editor_open:
+                elif current_tab == TAB_SPRITES and sprite_editor_open:
                     if event.key == pygame.K_BACKSPACE and sprite_focus == "name":
                         sprite_name = sprite_name[:-1]
                         sprite_editor_message = ""
@@ -1376,17 +1544,17 @@ def main() -> None:
                             sprite_height_text = ""
                         sync_sprite_dimensions()
 
-        screen.fill((30, 34, 43))
+        screen.fill(APP_BACKGROUND)
         for name, rect in tabs.items():
-            color = (61, 110, 171) if name == current_tab else (45, 52, 65)
+            color = BUTTON_PRIMARY if name == current_tab else CONTROL_BACKGROUND
             pygame.draw.rect(screen, color, rect, border_radius=5)
-            screen.blit(label_font.render(name, True, (255, 255, 255)), (rect.x + 12, rect.y + 7))
+            screen.blit(label_font.render(name, True, WHITE), (rect.x + 12, rect.y + 7))
 
-        if current_tab == "Script":
-            screen.blit(label_font.render("Script", True, (235, 238, 244)), (24, 56))
-            screen.blit(label_font.render("Language reference", True, (235, 238, 244)), (510, 56))
-            pygame.draw.rect(screen, (45, 52, 65), input_box, border_radius=6)
-            pygame.draw.rect(screen, (45, 52, 65), output_box, border_radius=6)
+        if current_tab == TAB_SCRIPT:
+            screen.blit(label_font.render(TAB_SCRIPT, True, TEXT_PRIMARY), (24, 56))
+            screen.blit(label_font.render(UI_LANGUAGE_REFERENCE, True, TEXT_PRIMARY), (510, 56))
+            pygame.draw.rect(screen, CONTROL_BACKGROUND, input_box, border_radius=6)
+            pygame.draw.rect(screen, CONTROL_BACKGROUND, output_box, border_radius=6)
             line_height = text_font.get_linesize()
             visible_rows = (input_box.height - 20) // line_height
 
@@ -1412,54 +1580,57 @@ def main() -> None:
                         right = text_font.size(line[:selected_end - start])[0]
                         pygame.draw.rect(
                             screen,
-                            (61, 110, 171),
+                            BUTTON_PRIMARY,
                             (input_box.x + 10 + left, row_y, right - left, line_height),
                         )
-                screen.blit(text_font.render(line, True, (235, 238, 244)), (input_box.x + 10, row_y))
+                screen.blit(text_font.render(line, True, TEXT_PRIMARY), (input_box.x + 10, row_y))
 
             if first_row <= cursor_row < first_row + visible_rows:
                 cursor_x = input_box.x + 10 + text_font.size(cursor_lines[-1][0])[0]
                 cursor_y = input_box.y + 10 + (cursor_row - first_row) * line_height
-                pygame.draw.line(screen, (100, 170, 255), (cursor_x, cursor_y), (cursor_x, cursor_y + line_height), 2)
+                pygame.draw.line(screen, CURSOR, (cursor_x, cursor_y), (cursor_x, cursor_y + line_height), 2)
             output_rows = (output_box.height - 20) // line_height
             output_max_scroll = draw_text_lines_with_scroll(
                 screen,
                 text_font,
-                "LANGUAGE.md\n" + LANGUAGE_REFERENCE + "\n\nPARSER OUTPUT\n" + output,
+                UI_LANGUAGE_OUTPUT_HEADER
+                + LANGUAGE_REFERENCE
+                + UI_PARSER_OUTPUT_HEADER
+                + output,
                 output_box.x + 10,
                 output_box.y + 10,
                 output_box.width - 20,
                 output_rows,
                 output_scroll,
-                (235, 238, 244),
+                TEXT_PRIMARY,
             )
             output_scroll = min(output_scroll, output_max_scroll)
-            pygame.draw.rect(screen, (61, 110, 171), validate_button, border_radius=6)
-            screen.blit(label_font.render("Validate", True, (255, 255, 255)), (validate_button.x + 16, validate_button.y + 10))
-        elif current_tab == "Sprites" and sprite_editor_open:
-            screen.blit(label_font.render("Draw a sprite", True, (235, 238, 244)), (24, 56))
-            pygame.draw.rect(screen, (61, 110, 171), sprite_back_button, border_radius=5)
+            pygame.draw.rect(screen, BUTTON_PRIMARY, compile_button, border_radius=6)
+            screen.blit(label_font.render(UI_COMPILE, True, WHITE), (compile_button.x + 16, compile_button.y + 10))
+        elif current_tab == TAB_SPRITES and sprite_editor_open:
+            screen.blit(label_font.render(UI_DRAW_SPRITE, True, TEXT_PRIMARY), (24, 56))
+            pygame.draw.rect(screen, BUTTON_PRIMARY, sprite_back_button, border_radius=5)
             screen.blit(
-                label_font.render("Back to sprites", True, (255, 255, 255)),
+                label_font.render(UI_BACK_TO_SPRITES, True, WHITE),
                 (sprite_back_button.x + 12, sprite_back_button.y + 7),
             )
             for label, rect, value, focus in (
-                ("Name (Ctrl+A to replace)", sprite_name_box, sprite_name, "name"),
-                ("Width (1-32)", sprite_width_box, sprite_width_text, "width"),
-                ("Height (1-32)", sprite_height_box, sprite_height_text, "height"),
+                (UI_SPRITE_NAME_LABEL, sprite_name_box, sprite_name, "name"),
+                (UI_SPRITE_WIDTH_LABEL, sprite_width_box, sprite_width_text, "width"),
+                (UI_SPRITE_HEIGHT_LABEL, sprite_height_box, sprite_height_text, "height"),
             ):
-                screen.blit(text_font.render(label, True, (200, 205, 215)), (rect.x, rect.y - 22))
-                pygame.draw.rect(screen, (45, 52, 65), rect, border_radius=4)
+                screen.blit(text_font.render(label, True, TEXT_SECONDARY), (rect.x, rect.y - 22))
+                pygame.draw.rect(screen, CONTROL_BACKGROUND, rect, border_radius=4)
                 pygame.draw.rect(
                     screen,
-                    (100, 170, 255) if sprite_focus == focus else (100, 110, 125),
+                    CURSOR if sprite_focus == focus else INPUT_BORDER,
                     rect,
                     2,
                     border_radius=4,
                 )
-                screen.blit(text_font.render(value, True, (245, 245, 245)), (rect.x + 8, rect.y + 7))
+                screen.blit(text_font.render(value, True, TEXT_BRIGHT), (rect.x + 8, rect.y + 7))
 
-            pygame.draw.rect(screen, (40, 45, 56), sprite_grid_panel, border_radius=6)
+            pygame.draw.rect(screen, PANEL_BACKGROUND, sprite_grid_panel, border_radius=6)
             dimensions = sprite_dimensions()
             if dimensions is not None:
                 sprite_width, sprite_height = dimensions
@@ -1474,7 +1645,7 @@ def main() -> None:
                     sprite_width * cell_size,
                     sprite_height * cell_size,
                 )
-                pygame.draw.rect(screen, (110, 118, 130), grid_rect)
+                pygame.draw.rect(screen, SPRITE_GRID_BACKGROUND, grid_rect)
                 for y, row in enumerate(sprite_pixels):
                     for x, value in enumerate(row):
                         cell = pygame.Rect(
@@ -1484,19 +1655,19 @@ def main() -> None:
                             cell_size,
                         )
                         pygame.draw.rect(screen, _sprite_pixel_color(value), cell)
-                        pygame.draw.rect(screen, (65, 72, 84), cell, 1)
+                        pygame.draw.rect(screen, SPRITE_GRID_BORDER, cell, 1)
             else:
                 screen.blit(
-                    text_font.render("Enter width and height from 1 to 32.", True, (255, 170, 150)),
+                    text_font.render(UI_INVALID_SPRITE_DIMENSIONS, True, ERROR_TEXT),
                     (sprite_grid_panel.x + 14, sprite_grid_panel.y + 14),
                 )
 
-            pygame.draw.rect(screen, (40, 45, 56), sprite_code_panel, border_radius=6)
-            screen.blit(text_font.render("Generated script code", True, (235, 238, 244)),
+            pygame.draw.rect(screen, PANEL_BACKGROUND, sprite_code_panel, border_radius=6)
+            screen.blit(text_font.render(UI_GENERATED_CODE, True, TEXT_PRIMARY),
                         (sprite_code_panel.x + 12, sprite_code_panel.y + 10))
             declaration = sprite_declaration()
             if declaration is None:
-                code_text = "Use a valid sprite name and dimensions from 1 to 32."
+                code_text = UI_INVALID_SPRITE_CODE
             else:
                 code_text = declaration
             code_rows = (sprite_code_panel.height - 58) // text_font.get_linesize()
@@ -1509,21 +1680,21 @@ def main() -> None:
                 sprite_code_panel.width - 24,
                 code_rows,
                 sprite_code_scroll,
-                (235, 238, 244),
+                TEXT_PRIMARY,
             )
             sprite_code_scroll = min(sprite_code_scroll, sprite_code_max_scroll)
             for value, rect in zip(sprite_palette_values, sprite_palette_buttons):
                 pygame.draw.rect(screen, _sprite_pixel_color(value), rect, border_radius=4)
                 pygame.draw.rect(
                     screen,
-                    (255, 255, 255) if value == sprite_color else (90, 98, 110),
+                    WHITE if value == sprite_color else SPRITE_SWATCH_BORDER,
                     rect,
                     3 if value == sprite_color else 1,
                     border_radius=4,
                 )
             screen.blit(
-                text_font.render("Choose a color, then click/drag on the grid. Right-click paints black (0).",
-                                 True, (200, 205, 215)),
+                text_font.render(UI_PALETTE_INSTRUCTIONS,
+                                 True, TEXT_SECONDARY),
                 (24, 634),
             )
             draw_text_lines(
@@ -1534,43 +1705,43 @@ def main() -> None:
                 sprite_copy_button.y + 10,
                 sprite_copy_button.x - sprite_code_panel.x - 20,
                 2,
-                (150, 220, 160) if sprite_editor_message.startswith("Sprite code copied") else (255, 170, 150),
+                SUCCESS_TEXT if sprite_editor_message.startswith(UI_SPRITE_COPIED_PREFIX) else ERROR_TEXT,
             )
-            pygame.draw.rect(screen, (61, 110, 171), sprite_copy_button, border_radius=5)
-            screen.blit(label_font.render("Copy code", True, (255, 255, 255)),
+            pygame.draw.rect(screen, BUTTON_PRIMARY, sprite_copy_button, border_radius=5)
+            screen.blit(label_font.render(UI_COPY_CODE, True, WHITE),
                         (sprite_copy_button.x + 24, sprite_copy_button.y + 10))
-        elif current_tab == "Sprites" and not sprite_editor_open:
+        elif current_tab == TAB_SPRITES and not sprite_editor_open:
             if preview_errors:
                 draw_text_lines(
                     screen,
                     text_font,
-                    "Fix script errors before previewing:\n" + preview_errors,
+                    UI_FIX_SCRIPT + preview_errors,
                     preview_box.x + 12,
                     preview_box.y + 12,
                     preview_box.width - 24,
                     24,
-                    (255, 150, 150),
+                    ERROR_ACCENT,
                 )
             elif scene is not None:
                 max_scroll = draw_sprite_gallery(screen, scene, preview_box, text_font, sprite_scroll)
                 sprite_scroll = min(sprite_scroll, max_scroll)
-            pygame.draw.rect(screen, (61, 110, 171), sprite_new_button, border_radius=5)
-            screen.blit(label_font.render("Draw sprite", True, (255, 255, 255)),
+            pygame.draw.rect(screen, BUTTON_PRIMARY, sprite_new_button, border_radius=5)
+            screen.blit(label_font.render(UI_DRAW_SPRITE, True, WHITE),
                         (sprite_new_button.x + 12, sprite_new_button.y + 7))
         elif preview_errors:
             draw_text_lines(
                 screen,
                 text_font,
-                "Fix script errors before previewing:\n" + preview_errors,
+                UI_FIX_SCRIPT + preview_errors,
                 preview_box.x + 12,
                 preview_box.y + 12,
                 preview_box.width - 24,
                 24,
-                (255, 150, 150),
+                ERROR_ACCENT,
             )
-        elif scene is not None and current_tab == "Scene":
+        elif scene is not None and current_tab == TAB_SCENE:
             draw_scene_preview(screen, scene, preview_box, text_font)
-        elif game_state is not None and current_tab == "Run":
+        elif game_state is not None and current_tab == TAB_RUN:
             draw_game_view(
                 screen,
                 game_state,
